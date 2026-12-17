@@ -114,8 +114,16 @@ public class TransaksiPanel extends JPanel {
         }
     }
 
+    private Barang ambilBarangTerbaru() {
+        Barang pilihan = (Barang) cmbBarang.getSelectedItem();
+        if (pilihan == null) {
+            return null;
+        }
+        return barangDAO.getById(pilihan.getIdBarang());
+    }
+
     public void catatBarangMasuk() {
-        Barang barang = (Barang) cmbBarang.getSelectedItem();
+        Barang barang = ambilBarangTerbaru();
         Supplier supplier = (Supplier) cmbSupplier.getSelectedItem();
         if (barang == null || supplier == null) {
             JOptionPane.showMessageDialog(this, "Pilih barang dan supplier terlebih dahulu.");
@@ -144,7 +152,7 @@ public class TransaksiPanel extends JPanel {
     }
 
     public void catatBarangKeluar() {
-        Barang barang = (Barang) cmbBarang.getSelectedItem();
+        Barang barang = ambilBarangTerbaru();
         if (barang == null) {
             JOptionPane.showMessageDialog(this, "Pilih barang terlebih dahulu.");
             return;

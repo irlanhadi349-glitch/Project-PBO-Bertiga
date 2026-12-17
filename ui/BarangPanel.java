@@ -74,9 +74,8 @@ public class BarangPanel extends JPanel {
         add(new JScrollPane(tblBarang), BorderLayout.CENTER);
     }
 
-    public void loadData() {
+    private void tampilkan(List<Barang> list) {
         tableModel.setRowCount(0);
-        List<Barang> list = barangDAO.getAll();
         for (Barang b : list) {
             tableModel.addRow(new Object[]{
                 b.getIdBarang(),
@@ -90,20 +89,12 @@ public class BarangPanel extends JPanel {
         }
     }
 
+    public void loadData() {
+        tampilkan(barangDAO.getAll());
+    }
+
     public void cariBarang(String keyword) {
-        tableModel.setRowCount(0);
-        List<Barang> list = barangDAO.cari(keyword);
-        for (Barang b : list) {
-            tableModel.addRow(new Object[]{
-                b.getIdBarang(),
-                b.getKodeBarang(),
-                b.getNamaBarang(),
-                b.getSatuan(),
-                b.getStok(),
-                b.getStokMinimum(),
-                b.isStokMenipis() ? "MENIPIS" : "AMAN"
-            });
-        }
+        tampilkan(barangDAO.cari(keyword));
     }
 
     public void tambahBarang() {
@@ -136,7 +127,9 @@ public class BarangPanel extends JPanel {
                         Integer.parseInt(fStok.getText().trim()),
                         Integer.parseInt(fMin.getText().trim())
                 );
-                if (barangDAO.insert(b)) {
+                if (b.getStok() < 0 || b.getStokMinimum() < 0) {
+                    JOptionPane.showMessageDialog(this, "Stok tidak boleh di bawah 0!", "Error", JOptionPane.ERROR_MESSAGE);
+                } else if (barangDAO.insert(b)) {
                     loadData();
                     JOptionPane.showMessageDialog(this, "Barang berhasil ditambahkan.");
                 } else {
@@ -189,7 +182,10 @@ public class BarangPanel extends JPanel {
                 b.setSatuan(fSatuan.getText().trim());
                 b.setStok(Integer.parseInt(fStok.getText().trim()));
                 b.setStokMinimum(Integer.parseInt(fMin.getText().trim()));
-                if (barangDAO.update(b)) {
+
+                if (b.getStok() < 0 || b.getStokMinimum() < 0) {
+                    JOptionPane.showMessageDialog(this, "Stok tidak boleh di bawah 0!", "Error", JOptionPane.ERROR_MESSAGE);
+                } else if (barangDAO.update(b)) {
                     loadData();
                     JOptionPane.showMessageDialog(this, "Barang berhasil diperbarui.");
                 } else {
