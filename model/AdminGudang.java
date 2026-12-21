@@ -29,4 +29,11 @@ public class AdminGudang extends User {
     public String lihatStatistik(int totalBarang, int totalSupplier, int stokMenipis) {
         return "Total Barang: " + totalBarang + " | Total Supplier: " + totalSupplier + " | Stok Menipis: " + stokMenipis;
     }
+
+    public String lihatStatistik(int totalBarang, int totalSupplier, int stokMenipis, int stokKosong) {
+        return "Total Barang: " + totalBarang
+                + " | Total Supplier: " + totalSupplier
+                + " | Stok Menipis: " + stokMenipis
+                + " | Stok Kosong: " + stokKosong;
+    }
 }

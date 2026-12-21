@@ -3,6 +3,7 @@ package ui;
 import dao.BarangDAO;
 import dao.SupplierDAO;
 import java.awt.*;
+import java.util.Collections;
 import java.util.List;
 import javax.swing.*;
 import model.AdminGudang;
@@ -20,6 +21,8 @@ public class DashboardFrame extends JFrame implements StokListener {
     private BarangPanel barangPanel;
     private SupplierPanel supplierPanel;
     private TransaksiPanel transaksiPanel;
+    private List<Barang> daftarStokKosong = Collections.emptyList();
+    private List<Barang> daftarStokMenipis = Collections.emptyList();
 
     public DashboardFrame(User user) {
         this.user = user;
@@ -57,7 +60,8 @@ public class DashboardFrame extends JFrame implements StokListener {
                 String info = ((AdminGudang) user).lihatStatistik(
                         bDao.getAll().size(),
                         sDao.getAll().size(),
-                        bDao.getStokMenipis().size()
+                        bDao.getStokMenipis().size(),
+                        bDao.getStokKosong().size()
                 );
                 JOptionPane.showMessageDialog(this, info, "Statistik Gudang", JOptionPane.INFORMATION_MESSAGE);
             });
@@ -93,23 +97,57 @@ public class DashboardFrame extends JFrame implements StokListener {
     }
 
     @Override
+    public void onStokKosong(List<Barang> daftar) {
+        SwingUtilities.invokeLater(() -> {
+            this.daftarStokKosong = (daftar == null) ? Collections.emptyList() : daftar;
+            perbaruiNotifikasiStok();
+        });
+    }
+
+    @Override
     public void onStokMenipis(List<Barang> daftar) {
         SwingUtilities.invokeLater(() -> {
-            if (daftar == null || daftar.isEmpty()) {
-                lblNotifikasi.setText("Stok Aman");
-                lblNotifikasi.setForeground(Theme.HIJAU);
-                lblNotifikasi.setBackground(Theme.HIJAU_BG);
-            } else {
-                StringBuilder sb = new StringBuilder("Stok Menipis (" + daftar.size() + "): ");
-                for (int i = 0; i < daftar.size(); i++) {
-                    sb.append(daftar.get(i).getNamaBarang());
-                    if (i < daftar.size() - 1) sb.append(", ");
-                }
-                lblNotifikasi.setText(sb.toString());
-                lblNotifikasi.setForeground(Theme.MERAH);
-                lblNotifikasi.setBackground(Theme.MERAH_BG);
-            }
+            this.daftarStokMenipis = (daftar == null) ? Collections.emptyList() : daftar;
+            perbaruiNotifikasiStok();
         });
+    }
+
+    private void perbaruiNotifikasiStok() {
+        boolean adaKosong = !daftarStokKosong.isEmpty();
+        boolean adaMenipis = !daftarStokMenipis.isEmpty();
+
+        if (!adaKosong && !adaMenipis) {
+            lblNotifikasi.setText("Stok Aman");
+            lblNotifikasi.setForeground(Theme.HIJAU);
+            lblNotifikasi.setBackground(Theme.HIJAU_BG);
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        if (adaKosong) {
+            sb.append("Stok Kosong (").append(daftarStokKosong.size()).append("): ");
+            for (int i = 0; i < daftarStokKosong.size(); i++) {
+                sb.append(daftarStokKosong.get(i).getNamaBarang());
+                if (i < daftarStokKosong.size() - 1) sb.append(", ");
+            }
+        }
+        if (adaMenipis) {
+            if (adaKosong) sb.append(" | ");
+            sb.append("Stok Menipis (").append(daftarStokMenipis.size()).append("): ");
+            for (int i = 0; i < daftarStokMenipis.size(); i++) {
+                sb.append(daftarStokMenipis.get(i).getNamaBarang());
+                if (i < daftarStokMenipis.size() - 1) sb.append(", ");
+            }
+        }
+
+        lblNotifikasi.setText(sb.toString());
+        if (adaKosong) {
+            lblNotifikasi.setForeground(Theme.MERAH);
+            lblNotifikasi.setBackground(Theme.MERAH_BG);
+        } else {
+            lblNotifikasi.setForeground(Theme.AMBER);
+            lblNotifikasi.setBackground(Theme.AMBER_BG);
+        }
     }
 
     public void logout() {
