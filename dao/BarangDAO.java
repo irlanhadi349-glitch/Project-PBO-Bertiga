@@ -46,9 +46,23 @@ public class BarangDAO implements CrudDAO<Barang> {
         return list;
     }
 
+    public List<Barang> getStokKosong() {
+        List<Barang> list = new ArrayList<>();
+        String sql = "SELECT * FROM barang WHERE stok <= 0";
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                list.add(mapRow(rs));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
     public List<Barang> getStokMenipis() {
         List<Barang> list = new ArrayList<>();
-        String sql = "SELECT * FROM barang WHERE stok <= stok_minimum";
+        String sql = "SELECT * FROM barang WHERE stok > 0 AND stok <= stok_minimum";
         try (Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
             while (rs.next()) {

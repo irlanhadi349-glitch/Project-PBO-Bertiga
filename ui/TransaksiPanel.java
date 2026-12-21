@@ -163,6 +163,10 @@ public class TransaksiPanel extends JPanel {
                 JOptionPane.showMessageDialog(this, "Jumlah harus lebih dari 0.");
                 return;
             }
+            if (barang.isStokKosong()) {
+                JOptionPane.showMessageDialog(this, "Transaksi ditolak: Stok barang sedang KOSONG!", "Stok Kosong", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             if (jumlah > barang.getStok()) {
                 JOptionPane.showMessageDialog(this, "Transaksi ditolak: Stok tidak cukup! (Tersedia: " + barang.getStok() + ")", "Stok Tidak Cukup", JOptionPane.WARNING_MESSAGE);
                 return;

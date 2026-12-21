@@ -33,8 +33,22 @@ public class Barang {
         return false;
     }
 
+    public boolean isStokKosong() {
+        return this.stok <= 0;
+    }
+
     public boolean isStokMenipis() {
-        return this.stok <= this.stokMinimum;
+        return this.stok > 0 && this.stok <= this.stokMinimum;
+    }
+
+    public String getStatusStok() {
+        if (isStokKosong()) {
+            return "KOSONG";
+        }
+        if (isStokMenipis()) {
+            return "MENIPIS";
+        }
+        return "AMAN";
     }
 
     public int getIdBarang() {

@@ -4,6 +4,7 @@ import dao.BarangDAO;
 import java.awt.*;
 import java.util.List;
 import javax.swing.*;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import model.Barang;
 import util.Theme;
@@ -69,6 +70,29 @@ public class BarangPanel extends JPanel {
         };
         tblBarang = new JTable(tableModel);
         Theme.styleTable(tblBarang);
+        tblBarang.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                String status = value == null ? "" : value.toString();
+                setHorizontalAlignment(SwingConstants.CENTER);
+                setFont(getFont().deriveFont(Font.BOLD));
+                if (!isSelected) {
+                    if ("KOSONG".equals(status)) {
+                        c.setForeground(Theme.MERAH);
+                        c.setBackground(Theme.MERAH_BG);
+                    } else if ("MENIPIS".equals(status)) {
+                        c.setForeground(Theme.AMBER);
+                        c.setBackground(Theme.AMBER_BG);
+                    } else {
+                        c.setForeground(Theme.HIJAU);
+                        c.setBackground(Theme.HIJAU_BG);
+                    }
+                }
+                return c;
+            }
+        });
 
         add(topPanel, BorderLayout.NORTH);
         add(new JScrollPane(tblBarang), BorderLayout.CENTER);
@@ -84,7 +108,7 @@ public class BarangPanel extends JPanel {
                 b.getSatuan(),
                 b.getStok(),
                 b.getStokMinimum(),
-                b.isStokMenipis() ? "MENIPIS" : "AMAN"
+                b.getStatusStok()
             });
         }
     }

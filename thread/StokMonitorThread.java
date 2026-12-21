@@ -22,9 +22,11 @@ public class StokMonitorThread extends Thread {
     public void run() {
         while (running) {
             try {
-                List<Barang> daftar = barangDAO.getStokMenipis();
+                List<Barang> daftarKosong = barangDAO.getStokKosong();
+                List<Barang> daftarMenipis = barangDAO.getStokMenipis();
                 if (listener != null) {
-                    listener.onStokMenipis(daftar);
+                    listener.onStokKosong(daftarKosong);
+                    listener.onStokMenipis(daftarMenipis);
                 }
                 Thread.sleep(intervalMs);
             } catch (InterruptedException e) {
