@@ -12,8 +12,14 @@ public class SupplierPanel extends JPanel {
     private JTable tblSupplier;
     private SupplierDAO supplierDAO;
     private DefaultTableModel tableModel;
+    private Runnable onDataChanged;
 
     public SupplierPanel() {
+        this(null);
+    }
+
+    public SupplierPanel(Runnable onDataChanged) {
+        this.onDataChanged = onDataChanged;
         this.supplierDAO = new SupplierDAO();
         initComponents();
         loadData();
@@ -85,6 +91,7 @@ public class SupplierPanel extends JPanel {
             Supplier s = new Supplier(0, fNama.getText().trim(), fAlamat.getText().trim(), fTelp.getText().trim());
             if (supplierDAO.insert(s)) {
                 loadData();
+                if (onDataChanged != null) onDataChanged.run();
                 JOptionPane.showMessageDialog(this, "Supplier berhasil ditambahkan.");
             } else {
                 JOptionPane.showMessageDialog(this, "Gagal menambah supplier.", "Error", JOptionPane.ERROR_MESSAGE);
@@ -124,6 +131,7 @@ public class SupplierPanel extends JPanel {
             s.setNoTelp(fTelp.getText().trim());
             if (supplierDAO.update(s)) {
                 loadData();
+                if (onDataChanged != null) onDataChanged.run();
                 JOptionPane.showMessageDialog(this, "Supplier berhasil diperbarui.");
             } else {
                 JOptionPane.showMessageDialog(this, "Gagal memperbarui supplier.", "Error", JOptionPane.ERROR_MESSAGE);
@@ -142,6 +150,7 @@ public class SupplierPanel extends JPanel {
         if (confirm == JOptionPane.YES_OPTION) {
             if (supplierDAO.delete(id)) {
                 loadData();
+                if (onDataChanged != null) onDataChanged.run();
                 JOptionPane.showMessageDialog(this, "Supplier berhasil dihapus.");
             } else {
                 JOptionPane.showMessageDialog(this, "Gagal menghapus supplier.", "Error", JOptionPane.ERROR_MESSAGE);

@@ -85,12 +85,19 @@ public class DashboardFrame extends JFrame implements StokListener {
     public void aturMenuBerdasarkanRole() {
         tabbedPane.removeAll();
         boolean bisaKelolaBarang = user.memilikiAkses("KELOLA_BARANG");
-        barangPanel = new BarangPanel(bisaKelolaBarang);
+        barangPanel = new BarangPanel(bisaKelolaBarang, () -> {
+            if (transaksiPanel != null) {
+                transaksiPanel.muatCombo();
+            }
+        });
         transaksiPanel = new TransaksiPanel(user, () -> barangPanel.loadData());
 
         tabbedPane.addTab("Data Barang", barangPanel);
         if (user.memilikiAkses("KELOLA_SUPPLIER")) {
-            supplierPanel = new SupplierPanel();
+            supplierPanel = new SupplierPanel(() -> {
+                barangPanel.loadData();
+                transaksiPanel.muatCombo();
+            });
             tabbedPane.addTab("Data Supplier", supplierPanel);
         }
         tabbedPane.addTab("Transaksi Stok", transaksiPanel);

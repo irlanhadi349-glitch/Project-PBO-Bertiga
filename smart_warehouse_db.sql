@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS barang (
     nama_barang VARCHAR(120) NOT NULL,
     satuan VARCHAR(30) NOT NULL,
     stok INT NOT NULL DEFAULT 0,
-    stok_minimum INT NOT NULL DEFAULT 5
+    stok_minimum INT NOT NULL DEFAULT 5,
+    id_supplier INT NULL,
+    FOREIGN KEY (id_supplier) REFERENCES supplier(id_supplier) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Tabel 4: Transaksi (Barang Masuk dari Supplier & Barang Keluar)
@@ -65,10 +67,10 @@ SELECT * FROM (SELECT 'UD Sumber Makmur', 'Jl. Selaparang No. 88, Cakranegara', 
 WHERE NOT EXISTS (SELECT 1 FROM supplier WHERE nama_supplier = 'UD Sumber Makmur');
 
 -- Data awal barang (sebagian sengaja di bawah/sama dengan stok_minimum untuk demo StokMonitorThread)
-INSERT IGNORE INTO barang (kode_barang, nama_barang, satuan, stok, stok_minimum) VALUES
-('BRG-001', 'Kertas A4 80gsm',         'Rim',  45, 10),
-('BRG-002', 'Kardus Packing 40x30cm',  'Pcs',  80, 20),
-('BRG-003', 'Bubble Wrap Roll 50m',    'Roll', 18,  5),
-('BRG-004', 'Tinta Printer Hitam',     'Botol', 4,  5),
-('BRG-005', 'Label Barcode Thermal',   'Roll', 25,  8),
-('BRG-006', 'Lakban Bening 48mm',      'Roll',  7, 10);
+INSERT IGNORE INTO barang (kode_barang, nama_barang, satuan, stok, stok_minimum, id_supplier) VALUES
+('BRG-001', 'Kertas A4 80gsm',         'Rim',  45, 10, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'CV Maju Jaya Abadi' LIMIT 1)),
+('BRG-002', 'Kardus Packing 40x30cm',  'Pcs',  80, 20, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'PT Nusantara Logistik' LIMIT 1)),
+('BRG-003', 'Bubble Wrap Roll 50m',    'Roll', 18,  5, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'PT Nusantara Logistik' LIMIT 1)),
+('BRG-004', 'Tinta Printer Hitam',     'Botol', 4,  5, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'CV Maju Jaya Abadi' LIMIT 1)),
+('BRG-005', 'Label Barcode Thermal',   'Roll', 25,  8, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'UD Sumber Makmur' LIMIT 1)),
+('BRG-006', 'Lakban Bening 48mm',      'Roll',  7, 10, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'UD Sumber Makmur' LIMIT 1));

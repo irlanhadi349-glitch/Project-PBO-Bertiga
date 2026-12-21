@@ -1,7 +1,6 @@
 package ui;
 
 import dao.BarangDAO;
-import dao.SupplierDAO;
 import dao.TransaksiDAO;
 import java.awt.*;
 import java.text.SimpleDateFormat;
@@ -14,23 +13,22 @@ import util.Theme;
 
 public class TransaksiPanel extends JPanel {
     private JComboBox<Barang> cmbBarang;
-    private JComboBox<Supplier> cmbSupplier;
+    private JTextField txtSupplier;
     private JTextField txtJumlah;
     private JTextField txtKeterangan;
     private JTable tblRiwayat;
     private DefaultTableModel tableModel;
     private TransaksiDAO transaksiDAO;
     private BarangDAO barangDAO;
-    private SupplierDAO supplierDAO;
     private User user;
     private Runnable onStokChanged;
+    private boolean sedangMuatCombo;
 
     public TransaksiPanel(User user, Runnable onStokChanged) {
         this.user = user;
         this.onStokChanged = onStokChanged;
         this.transaksiDAO = new TransaksiDAO();
         this.barangDAO = new BarangDAO();
-        this.supplierDAO = new SupplierDAO();
         initComponents();
         muatCombo();
         loadRiwayat();
@@ -46,7 +44,16 @@ public class TransaksiPanel extends JPanel {
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
         cmbBarang = new JComboBox<>();
-        cmbSupplier = new JComboBox<>();
+        txtSupplier = Theme.inputField(16);
+        txtSupplier.setEditable(false);
+        txtSupplier.setBackground(Theme.LATAR);
+        txtSupplier.setForeground(Theme.REDUP);
+        txtSupplier.setToolTipText("Supplier mengikuti Data Barang dan hanya dapat diubah di menu Data Barang");
+        cmbBarang.addActionListener(e -> {
+            if (!sedangMuatCombo) {
+                perbaruiTampilanSupplier();
+            }
+        });
         txtJumlah = Theme.inputField(10);
         txtKeterangan = Theme.inputField(16);
 
@@ -56,9 +63,9 @@ public class TransaksiPanel extends JPanel {
         formCard.add(cmbBarang, gbc);
 
         gbc.gridx = 2;
-        formCard.add(Theme.label("Supplier (Barang Masuk):", 13, true, Theme.TEKS), gbc);
+        formCard.add(Theme.label("Supplier (dari Data Barang):", 13, true, Theme.TEKS), gbc);
         gbc.gridx = 3;
-        formCard.add(cmbSupplier, gbc);
+        formCard.add(txtSupplier, gbc);
 
         gbc.gridx = 0; gbc.gridy = 1;
         formCard.add(Theme.label("Jumlah:", 13, true, Theme.TEKS), gbc);
@@ -103,14 +110,33 @@ public class TransaksiPanel extends JPanel {
         add(new JScrollPane(tblRiwayat), BorderLayout.CENTER);
     }
 
-    private void muatCombo() {
-        cmbBarang.removeAllItems();
-        for (Barang b : barangDAO.getAll()) {
-            cmbBarang.addItem(b);
+    public void muatCombo() {
+        Barang sebelumnya = (Barang) cmbBarang.getSelectedItem();
+        int idSebelumnya = sebelumnya != null ? sebelumnya.getIdBarang() : -1;
+
+        sedangMuatCombo = true;
+        try {
+            cmbBarang.removeAllItems();
+            for (Barang b : barangDAO.getAll()) {
+                cmbBarang.addItem(b);
+                if (b.getIdBarang() == idSebelumnya) {
+                    cmbBarang.setSelectedItem(b);
+                }
+            }
+        } finally {
+            sedangMuatCombo = false;
         }
-        cmbSupplier.removeAllItems();
-        for (Supplier s : supplierDAO.getAll()) {
-            cmbSupplier.addItem(s);
+        perbaruiTampilanSupplier();
+    }
+
+    private void perbaruiTampilanSupplier() {
+        Barang pilihan = (Barang) cmbBarang.getSelectedItem();
+        if (pilihan == null || pilihan.getSupplier() == null) {
+            txtSupplier.setText("- Belum ada supplier -");
+            txtSupplier.setForeground(Theme.REDUP);
+        } else {
+            txtSupplier.setText(pilihan.getNamaSupplier());
+            txtSupplier.setForeground(Theme.TEKS);
         }
     }
 
@@ -124,9 +150,18 @@ public class TransaksiPanel extends JPanel {
 
     public void catatBarangMasuk() {
         Barang barang = ambilBarangTerbaru();
-        Supplier supplier = (Supplier) cmbSupplier.getSelectedItem();
-        if (barang == null || supplier == null) {
-            JOptionPane.showMessageDialog(this, "Pilih barang dan supplier terlebih dahulu.");
+        if (barang == null) {
+            JOptionPane.showMessageDialog(this, "Pilih barang terlebih dahulu.");
+            return;
+        }
+        Supplier supplier = barang.getSupplier();
+        if (supplier == null) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Barang ini belum memiliki supplier.\nSilakan atur supplier terlebih dahulu di menu Data Barang.",
+                    "Supplier Belum Diatur",
+                    JOptionPane.WARNING_MESSAGE
+            );
             return;
         }
         try {

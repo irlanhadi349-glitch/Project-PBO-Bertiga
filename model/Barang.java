@@ -7,16 +7,22 @@ public class Barang {
     private String satuan;
     private int stok;
     private int stokMinimum;
+    private Supplier supplier;
 
     public Barang() {}
 
     public Barang(int idBarang, String kodeBarang, String namaBarang, String satuan, int stok, int stokMinimum) {
+        this(idBarang, kodeBarang, namaBarang, satuan, stok, stokMinimum, null);
+    }
+
+    public Barang(int idBarang, String kodeBarang, String namaBarang, String satuan, int stok, int stokMinimum, Supplier supplier) {
         this.idBarang = idBarang;
         this.kodeBarang = kodeBarang;
         this.namaBarang = namaBarang;
         this.satuan = satuan;
         this.stok = stok;
         this.stokMinimum = stokMinimum;
+        this.supplier = supplier;
     }
 
     public void tambahStok(int jumlah) {
@@ -97,6 +103,20 @@ public class Barang {
 
     public void setStokMinimum(int stokMinimum) {
         this.stokMinimum = stokMinimum;
+    }
+
+    public Supplier getSupplier() {
+        return supplier;
+    }
+
+    public void setSupplier(Supplier supplier) {
+        this.supplier = supplier;
+    }
+
+    public String getNamaSupplier() {
+        return (supplier != null && supplier.getNamaSupplier() != null)
+                ? supplier.getNamaSupplier()
+                : "-";
     }
 
     @Override
