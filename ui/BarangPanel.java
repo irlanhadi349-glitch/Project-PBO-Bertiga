@@ -1,24 +1,34 @@
 package ui;
 
 import dao.BarangDAO;
+import dao.SupplierDAO;
 import java.awt.*;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import model.Barang;
+import model.Supplier;
 import util.Theme;
 
 public class BarangPanel extends JPanel {
     private JTable tblBarang;
     private JTextField txtCari;
     private BarangDAO barangDAO;
+    private SupplierDAO supplierDAO;
     private DefaultTableModel tableModel;
     private boolean canManage;
+    private Runnable onDataChanged;
 
     public BarangPanel(boolean canManage) {
+        this(canManage, null);
+    }
+
+    public BarangPanel(boolean canManage, Runnable onDataChanged) {
         this.canManage = canManage;
+        this.onDataChanged = onDataChanged;
         this.barangDAO = new BarangDAO();
+        this.supplierDAO = new SupplierDAO();
         initComponents();
         loadData();
     }
@@ -61,7 +71,7 @@ public class BarangPanel extends JPanel {
             topPanel.add(actionPanel, BorderLayout.EAST);
         }
 
-        String[] kolom = {"ID", "Kode Barang", "Nama Barang", "Satuan", "Stok", "Stok Minimum", "Status"};
+        String[] kolom = {"ID", "Kode Barang", "Nama Barang", "Supplier", "Satuan", "Stok", "Stok Minimum", "Status"};
         tableModel = new DefaultTableModel(kolom, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -70,7 +80,8 @@ public class BarangPanel extends JPanel {
         };
         tblBarang = new JTable(tableModel);
         Theme.styleTable(tblBarang);
-        tblBarang.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
+        aturLebarKolom();
+        tblBarang.getColumnModel().getColumn(7).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
@@ -98,6 +109,35 @@ public class BarangPanel extends JPanel {
         add(new JScrollPane(tblBarang), BorderLayout.CENTER);
     }
 
+    private void aturLebarKolom() {
+        int[] lebar = {45, 95, 210, 190, 70, 60, 105, 90};
+        for (int i = 0; i < lebar.length; i++) {
+            tblBarang.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
+        }
+        tblBarang.getColumnModel().getColumn(0).setMaxWidth(60);
+    }
+
+    private JComboBox<Supplier> buatComboSupplier(Supplier terpilih) {
+        JComboBox<Supplier> combo = new JComboBox<>();
+        combo.addItem(new Supplier(0, "- Tanpa Supplier -", "", ""));
+        List<Supplier> daftar = supplierDAO.getAll();
+        for (Supplier s : daftar) {
+            combo.addItem(s);
+            if (terpilih != null && s.getIdSupplier() == terpilih.getIdSupplier()) {
+                combo.setSelectedItem(s);
+            }
+        }
+        return combo;
+    }
+
+    private Supplier ambilSupplierDariCombo(JComboBox<Supplier> combo) {
+        Supplier dipilih = (Supplier) combo.getSelectedItem();
+        if (dipilih == null || dipilih.getIdSupplier() <= 0) {
+            return null;
+        }
+        return dipilih;
+    }
+
     private void tampilkan(List<Barang> list) {
         tableModel.setRowCount(0);
         for (Barang b : list) {
@@ -105,6 +145,7 @@ public class BarangPanel extends JPanel {
                 b.getIdBarang(),
                 b.getKodeBarang(),
                 b.getNamaBarang(),
+                b.getNamaSupplier(),
                 b.getSatuan(),
                 b.getStok(),
                 b.getStokMinimum(),
@@ -122,17 +163,25 @@ public class BarangPanel extends JPanel {
     }
 
     public void tambahBarang() {
+        String kodeOtomatis = barangDAO.generateKodeBarang();
         JTextField fKode = Theme.inputField(15);
+        fKode.setText(kodeOtomatis);
+        fKode.setEditable(false);
+        fKode.setBackground(Theme.LATAR);
+        fKode.setForeground(Theme.REDUP);
         JTextField fNama = Theme.inputField(15);
+        JComboBox<Supplier> cmbSupplier = buatComboSupplier(null);
         JTextField fSatuan = Theme.inputField(15);
         JTextField fStok = Theme.inputField(15);
         JTextField fMin = Theme.inputField(15);
 
-        JPanel form = new JPanel(new GridLayout(5, 2, 8, 8));
-        form.add(new JLabel("Kode Barang:"));
+        JPanel form = new JPanel(new GridLayout(6, 2, 8, 8));
+        form.add(new JLabel("Kode Barang (Otomatis):"));
         form.add(fKode);
         form.add(new JLabel("Nama Barang:"));
         form.add(fNama);
+        form.add(new JLabel("Supplier:"));
+        form.add(cmbSupplier);
         form.add(new JLabel("Satuan:"));
         form.add(fSatuan);
         form.add(new JLabel("Stok Awal:"));
@@ -143,19 +192,27 @@ public class BarangPanel extends JPanel {
         int res = JOptionPane.showConfirmDialog(this, form, "Tambah Data Barang", JOptionPane.OK_CANCEL_OPTION);
         if (res == JOptionPane.OK_OPTION) {
             try {
+                String nama = fNama.getText().trim();
+                String satuan = fSatuan.getText().trim();
+                if (nama.isEmpty() || satuan.isEmpty()) {
+                    JOptionPane.showMessageDialog(this, "Nama barang dan satuan tidak boleh kosong!", "Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
                 Barang b = new Barang(
                         0,
-                        fKode.getText().trim(),
-                        fNama.getText().trim(),
-                        fSatuan.getText().trim(),
+                        kodeOtomatis,
+                        nama,
+                        satuan,
                         Integer.parseInt(fStok.getText().trim()),
-                        Integer.parseInt(fMin.getText().trim())
+                        Integer.parseInt(fMin.getText().trim()),
+                        ambilSupplierDariCombo(cmbSupplier)
                 );
                 if (b.getStok() < 0 || b.getStokMinimum() < 0) {
                     JOptionPane.showMessageDialog(this, "Stok tidak boleh di bawah 0!", "Error", JOptionPane.ERROR_MESSAGE);
                 } else if (barangDAO.insert(b)) {
                     loadData();
-                    JOptionPane.showMessageDialog(this, "Barang berhasil ditambahkan.");
+                    if (onDataChanged != null) onDataChanged.run();
+                    JOptionPane.showMessageDialog(this, "Barang berhasil ditambahkan dengan kode " + kodeOtomatis + ".");
                 } else {
                     JOptionPane.showMessageDialog(this, "Gagal menyimpan barang.", "Error", JOptionPane.ERROR_MESSAGE);
                 }
@@ -177,8 +234,12 @@ public class BarangPanel extends JPanel {
 
         JTextField fKode = Theme.inputField(15);
         fKode.setText(b.getKodeBarang());
+        fKode.setEditable(false);
+        fKode.setBackground(Theme.LATAR);
+        fKode.setForeground(Theme.REDUP);
         JTextField fNama = Theme.inputField(15);
         fNama.setText(b.getNamaBarang());
+        JComboBox<Supplier> cmbSupplier = buatComboSupplier(b.getSupplier());
         JTextField fSatuan = Theme.inputField(15);
         fSatuan.setText(b.getSatuan());
         JTextField fStok = Theme.inputField(15);
@@ -186,11 +247,13 @@ public class BarangPanel extends JPanel {
         JTextField fMin = Theme.inputField(15);
         fMin.setText(String.valueOf(b.getStokMinimum()));
 
-        JPanel form = new JPanel(new GridLayout(5, 2, 8, 8));
+        JPanel form = new JPanel(new GridLayout(6, 2, 8, 8));
         form.add(new JLabel("Kode Barang:"));
         form.add(fKode);
         form.add(new JLabel("Nama Barang:"));
         form.add(fNama);
+        form.add(new JLabel("Supplier:"));
+        form.add(cmbSupplier);
         form.add(new JLabel("Satuan:"));
         form.add(fSatuan);
         form.add(new JLabel("Stok:"));
@@ -201,9 +264,15 @@ public class BarangPanel extends JPanel {
         int res = JOptionPane.showConfirmDialog(this, form, "Edit Data Barang", JOptionPane.OK_CANCEL_OPTION);
         if (res == JOptionPane.OK_OPTION) {
             try {
-                b.setKodeBarang(fKode.getText().trim());
-                b.setNamaBarang(fNama.getText().trim());
-                b.setSatuan(fSatuan.getText().trim());
+                String nama = fNama.getText().trim();
+                String satuan = fSatuan.getText().trim();
+                if (nama.isEmpty() || satuan.isEmpty()) {
+                    JOptionPane.showMessageDialog(this, "Nama barang dan satuan tidak boleh kosong!", "Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                b.setNamaBarang(nama);
+                b.setSupplier(ambilSupplierDariCombo(cmbSupplier));
+                b.setSatuan(satuan);
                 b.setStok(Integer.parseInt(fStok.getText().trim()));
                 b.setStokMinimum(Integer.parseInt(fMin.getText().trim()));
 
@@ -211,6 +280,7 @@ public class BarangPanel extends JPanel {
                     JOptionPane.showMessageDialog(this, "Stok tidak boleh di bawah 0!", "Error", JOptionPane.ERROR_MESSAGE);
                 } else if (barangDAO.update(b)) {
                     loadData();
+                    if (onDataChanged != null) onDataChanged.run();
                     JOptionPane.showMessageDialog(this, "Barang berhasil diperbarui.");
                 } else {
                     JOptionPane.showMessageDialog(this, "Gagal memperbarui barang.", "Error", JOptionPane.ERROR_MESSAGE);
@@ -232,6 +302,7 @@ public class BarangPanel extends JPanel {
         if (confirm == JOptionPane.YES_OPTION) {
             if (barangDAO.delete(id)) {
                 loadData();
+                if (onDataChanged != null) onDataChanged.run();
                 JOptionPane.showMessageDialog(this, "Barang berhasil dihapus.");
             } else {
                 JOptionPane.showMessageDialog(this, "Gagal menghapus barang (mungkin terhubung ke transaksi).", "Error", JOptionPane.ERROR_MESSAGE);

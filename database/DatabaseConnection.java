@@ -9,6 +9,7 @@ import java.sql.Statement;
 public class DatabaseConnection {
     private static final String HOST_URL = "jdbc:mysql://localhost:3306/?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String URL = "jdbc:mysql://localhost:3306/smart_warehouse_db?useSSL=false&allowPublicKeyRetrieval=true";
+    private static final String PING_URL = "jdbc:mysql://localhost:3306/smart_warehouse_db?useSSL=false&allowPublicKeyRetrieval=true&connectTimeout=2000&socketTimeout=2000";
     private static final String USER = "root";
     private static final String PASSWORD = "";
 
@@ -25,10 +26,18 @@ public class DatabaseConnection {
     }
 
     public synchronized Connection getConnection() throws SQLException {
-        if (connection == null || connection.isClosed()) {
+        if (connection == null || connection.isClosed() || !connection.isValid(2)) {
             connection = DriverManager.getConnection(URL, USER, PASSWORD);
         }
         return connection;
+    }
+
+    public static boolean cekKoneksi() {
+        try (Connection conn = DriverManager.getConnection(PING_URL, USER, PASSWORD)) {
+            return conn.isValid(2);
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     public synchronized void close() {
@@ -77,8 +86,24 @@ public class DatabaseConnection {
                     + "nama_barang VARCHAR(120) NOT NULL, "
                     + "satuan VARCHAR(30) NOT NULL, "
                     + "stok INT NOT NULL DEFAULT 0, "
-                    + "stok_minimum INT NOT NULL DEFAULT 5"
+                    + "stok_minimum INT NOT NULL DEFAULT 5, "
+                    + "id_supplier INT NULL, "
+                    + "FOREIGN KEY (id_supplier) REFERENCES supplier(id_supplier) ON DELETE SET NULL"
                     + ") ENGINE=InnoDB");
+
+            boolean kolomSupplierBaruDitambahkan = false;
+            try (ResultSet rs = stmt.executeQuery(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS "
+                    + "WHERE TABLE_SCHEMA = 'smart_warehouse_db' "
+                    + "AND TABLE_NAME = 'barang' AND COLUMN_NAME = 'id_supplier'")) {
+                if (rs.next() && rs.getInt(1) == 0) {
+                    stmt.executeUpdate(
+                            "ALTER TABLE barang ADD COLUMN id_supplier INT NULL, "
+                            + "ADD CONSTRAINT fk_barang_supplier FOREIGN KEY (id_supplier) "
+                            + "REFERENCES supplier(id_supplier) ON DELETE SET NULL");
+                    kolomSupplierBaruDitambahkan = true;
+                }
+            }
 
             stmt.executeUpdate(
                     "CREATE TABLE IF NOT EXISTS transaksi ("
@@ -117,13 +142,23 @@ public class DatabaseConnection {
             try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM barang")) {
                 if (rs.next() && rs.getInt(1) == 0) {
                     stmt.executeUpdate(
-                            "INSERT IGNORE INTO barang (kode_barang, nama_barang, satuan, stok, stok_minimum) VALUES "
-                            + "('BRG-001', 'Kertas A4 80gsm', 'Rim', 45, 10),"
-                            + "('BRG-002', 'Kardus Packing 40x30cm', 'Pcs', 80, 20),"
-                            + "('BRG-003', 'Bubble Wrap Roll 50m', 'Roll', 18, 5),"
-                            + "('BRG-004', 'Tinta Printer Hitam', 'Botol', 4, 5),"
-                            + "('BRG-005', 'Label Barcode Thermal', 'Roll', 25, 8),"
-                            + "('BRG-006', 'Lakban Bening 48mm', 'Roll', 7, 10)");
+                            "INSERT IGNORE INTO barang (kode_barang, nama_barang, satuan, stok, stok_minimum, id_supplier) VALUES "
+                            + "('BRG-001', 'Kertas A4 80gsm', 'Rim', 45, 10, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'CV Maju Jaya Abadi' LIMIT 1)),"
+                            + "('BRG-002', 'Kardus Packing 40x30cm', 'Pcs', 80, 20, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'PT Nusantara Logistik' LIMIT 1)),"
+                            + "('BRG-003', 'Bubble Wrap Roll 50m', 'Roll', 18, 5, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'PT Nusantara Logistik' LIMIT 1)),"
+                            + "('BRG-004', 'Tinta Printer Hitam', 'Botol', 4, 5, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'CV Maju Jaya Abadi' LIMIT 1)),"
+                            + "('BRG-005', 'Label Barcode Thermal', 'Roll', 25, 8, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'UD Sumber Makmur' LIMIT 1)),"
+                            + "('BRG-006', 'Lakban Bening 48mm', 'Roll', 7, 10, (SELECT id_supplier FROM supplier WHERE nama_supplier = 'UD Sumber Makmur' LIMIT 1))");
+                } else if (kolomSupplierBaruDitambahkan) {
+                    stmt.executeUpdate(
+                            "UPDATE barang SET id_supplier = (SELECT id_supplier FROM supplier WHERE nama_supplier = 'CV Maju Jaya Abadi' LIMIT 1) "
+                            + "WHERE id_supplier IS NULL AND kode_barang IN ('BRG-001', 'BRG-004')");
+                    stmt.executeUpdate(
+                            "UPDATE barang SET id_supplier = (SELECT id_supplier FROM supplier WHERE nama_supplier = 'PT Nusantara Logistik' LIMIT 1) "
+                            + "WHERE id_supplier IS NULL AND kode_barang IN ('BRG-002', 'BRG-003')");
+                    stmt.executeUpdate(
+                            "UPDATE barang SET id_supplier = (SELECT id_supplier FROM supplier WHERE nama_supplier = 'UD Sumber Makmur' LIMIT 1) "
+                            + "WHERE id_supplier IS NULL AND kode_barang IN ('BRG-005', 'BRG-006')");
                 }
             }
 

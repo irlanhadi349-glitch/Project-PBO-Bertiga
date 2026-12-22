@@ -7,17 +7,27 @@ import java.util.List;
 import model.*;
 
 public class TransaksiDAO implements CrudDAO<Transaksi> {
+    private static final String BASE_SELECT =
+            "SELECT t.id_transaksi, t.jenis, t.jumlah, t.tanggal, t.keterangan, "
+            + "u.id_user, u.nama AS user_nama, u.username, u.password, u.role, "
+            + "b.id_barang, b.kode_barang, b.nama_barang, b.satuan, b.stok, b.stok_minimum, "
+            + "sb.id_supplier AS barang_id_supplier, sb.nama_supplier AS barang_nama_supplier, "
+            + "sb.alamat AS barang_alamat_supplier, sb.no_telp AS barang_telp_supplier, "
+            + "st.id_supplier AS trx_id_supplier, st.nama_supplier AS trx_nama_supplier, "
+            + "st.alamat AS trx_alamat_supplier, st.no_telp AS trx_telp_supplier "
+            + "FROM transaksi t "
+            + "INNER JOIN user u ON t.id_user = u.id_user "
+            + "INNER JOIN barang b ON t.id_barang = b.id_barang "
+            + "LEFT JOIN supplier sb ON b.id_supplier = sb.id_supplier "
+            + "LEFT JOIN supplier st ON t.id_supplier = st.id_supplier";
+
     private Connection conn;
     private BarangDAO barangDAO;
-    private UserDAO userDAO;
-    private SupplierDAO supplierDAO;
 
     public TransaksiDAO() {
         try {
             this.conn = DatabaseConnection.getInstance().getConnection();
             this.barangDAO = new BarangDAO();
-            this.userDAO = new UserDAO();
-            this.supplierDAO = new SupplierDAO();
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -53,21 +63,47 @@ public class TransaksiDAO implements CrudDAO<Transaksi> {
 
     private Transaksi mapRow(ResultSet rs) throws SQLException {
         int id = rs.getInt("id_transaksi");
-        int idUser = rs.getInt("id_user");
-        int idBarang = rs.getInt("id_barang");
-        int idSupplier = rs.getInt("id_supplier");
-        boolean supplierIsNull = rs.wasNull();
         String jenis = rs.getString("jenis");
         int jumlah = rs.getInt("jumlah");
         Timestamp tanggal = rs.getTimestamp("tanggal");
         String keterangan = rs.getString("keterangan");
 
-        User user = userDAO.getById(idUser);
-        Barang barang = barangDAO.getById(idBarang);
+        int idUser = rs.getInt("id_user");
+        String namaUser = rs.getString("user_nama");
+        String username = rs.getString("username");
+        String password = rs.getString("password");
+        String role = rs.getString("role");
+        User user = "ADMIN".equalsIgnoreCase(role)
+                ? new AdminGudang(idUser, namaUser, username, password)
+                : new PetugasGudang(idUser, namaUser, username, password);
+
+        int barangIdSup = rs.getInt("barang_id_supplier");
+        Supplier supplierBarang = rs.wasNull() ? null : new Supplier(
+                barangIdSup,
+                rs.getString("barang_nama_supplier"),
+                rs.getString("barang_alamat_supplier"),
+                rs.getString("barang_telp_supplier")
+        );
+
+        Barang barang = new Barang(
+                rs.getInt("id_barang"),
+                rs.getString("kode_barang"),
+                rs.getString("nama_barang"),
+                rs.getString("satuan"),
+                rs.getInt("stok"),
+                rs.getInt("stok_minimum"),
+                supplierBarang
+        );
 
         if ("MASUK".equalsIgnoreCase(jenis)) {
-            Supplier supplier = supplierIsNull ? null : supplierDAO.getById(idSupplier);
-            return new TransaksiMasuk(id, tanggal, jumlah, keterangan, barang, user, supplier);
+            int trxIdSup = rs.getInt("trx_id_supplier");
+            Supplier supplierTrx = rs.wasNull() ? null : new Supplier(
+                    trxIdSup,
+                    rs.getString("trx_nama_supplier"),
+                    rs.getString("trx_alamat_supplier"),
+                    rs.getString("trx_telp_supplier")
+            );
+            return new TransaksiMasuk(id, tanggal, jumlah, keterangan, barang, user, supplierTrx);
         } else {
             return new TransaksiKeluar(id, tanggal, jumlah, keterangan, barang, user);
         }
@@ -120,7 +156,7 @@ public class TransaksiDAO implements CrudDAO<Transaksi> {
 
     @Override
     public Transaksi getById(int id) {
-        String sql = "SELECT * FROM transaksi WHERE id_transaksi = ?";
+        String sql = BASE_SELECT + " WHERE t.id_transaksi = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
@@ -137,7 +173,7 @@ public class TransaksiDAO implements CrudDAO<Transaksi> {
     @Override
     public List<Transaksi> getAll() {
         List<Transaksi> list = new ArrayList<>();
-        String sql = "SELECT * FROM transaksi ORDER BY tanggal DESC, id_transaksi DESC";
+        String sql = BASE_SELECT + " ORDER BY t.tanggal DESC, t.id_transaksi DESC";
         try (Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
             while (rs.next()) {

@@ -9,15 +9,20 @@ import javax.swing.*;
 import model.AdminGudang;
 import model.Barang;
 import model.User;
+import thread.StatusListener;
+import thread.StatusSistemThread;
 import thread.StokListener;
 import thread.StokMonitorThread;
 import util.Theme;
 
-public class DashboardFrame extends JFrame implements StokListener {
+public class DashboardFrame extends JFrame implements StokListener, StatusListener {
     private User user;
     private JTabbedPane tabbedPane;
     private JLabel lblNotifikasi;
+    private JLabel lblStatusDb;
+    private JLabel lblJam;
     private StokMonitorThread monitorThread;
+    private StatusSistemThread statusSistemThread;
     private BarangPanel barangPanel;
     private SupplierPanel supplierPanel;
     private TransaksiPanel transaksiPanel;
@@ -32,6 +37,9 @@ public class DashboardFrame extends JFrame implements StokListener {
         BarangDAO barangDAO = new BarangDAO();
         monitorThread = new StokMonitorThread(barangDAO, this, 4000);
         monitorThread.start();
+
+        statusSistemThread = new StatusSistemThread(this, 3000);
+        statusSistemThread.start();
     }
 
     private void initComponents() {
@@ -78,19 +86,39 @@ public class DashboardFrame extends JFrame implements StokListener {
         tabbedPane = new JTabbedPane();
         tabbedPane.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
 
+        JPanel statusBar = new JPanel(new BorderLayout(12, 0));
+        statusBar.setBackground(Theme.PUTIH);
+        statusBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.GARIS),
+                BorderFactory.createEmptyBorder(6, 18, 6, 18)));
+
+        lblStatusDb = Theme.badge("Database: Memeriksa...", Theme.TEAL, Theme.TEAL_BG);
+        lblJam = Theme.label("Memuat waktu...", 12, true, Theme.SLATE_LIGHT);
+
+        statusBar.add(lblStatusDb, BorderLayout.WEST);
+        statusBar.add(lblJam, BorderLayout.EAST);
+
         add(topBar, BorderLayout.NORTH);
         add(tabbedPane, BorderLayout.CENTER);
+        add(statusBar, BorderLayout.SOUTH);
     }
 
     public void aturMenuBerdasarkanRole() {
         tabbedPane.removeAll();
         boolean bisaKelolaBarang = user.memilikiAkses("KELOLA_BARANG");
-        barangPanel = new BarangPanel(bisaKelolaBarang);
+        barangPanel = new BarangPanel(bisaKelolaBarang, () -> {
+            if (transaksiPanel != null) {
+                transaksiPanel.muatCombo();
+            }
+        });
         transaksiPanel = new TransaksiPanel(user, () -> barangPanel.loadData());
 
         tabbedPane.addTab("Data Barang", barangPanel);
         if (user.memilikiAkses("KELOLA_SUPPLIER")) {
-            supplierPanel = new SupplierPanel();
+            supplierPanel = new SupplierPanel(() -> {
+                barangPanel.loadData();
+                transaksiPanel.muatCombo();
+            });
             tabbedPane.addTab("Data Supplier", supplierPanel);
         }
         tabbedPane.addTab("Transaksi Stok", transaksiPanel);
@@ -150,9 +178,32 @@ public class DashboardFrame extends JFrame implements StokListener {
         }
     }
 
+    @Override
+    public void onWaktuBerubah(String waktuSekarang) {
+        SwingUtilities.invokeLater(() -> lblJam.setText(waktuSekarang));
+    }
+
+    @Override
+    public void onStatusDatabaseBerubah(boolean terhubung) {
+        SwingUtilities.invokeLater(() -> {
+            if (terhubung) {
+                lblStatusDb.setText("Database: Terhubung");
+                lblStatusDb.setForeground(Theme.HIJAU);
+                lblStatusDb.setBackground(Theme.HIJAU_BG);
+            } else {
+                lblStatusDb.setText("Database: Terputus");
+                lblStatusDb.setForeground(Theme.MERAH);
+                lblStatusDb.setBackground(Theme.MERAH_BG);
+            }
+        });
+    }
+
     public void logout() {
         if (monitorThread != null) {
             monitorThread.berhenti();
+        }
+        if (statusSistemThread != null) {
+            statusSistemThread.berhenti();
         }
         dispose();
         new LoginFrame().setVisible(true);
