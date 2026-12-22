@@ -44,7 +44,7 @@ public class DashboardFrame extends JFrame implements StokListener, StatusListen
 
     private void initComponents() {
         setTitle("Smart Warehouse - " + user.getNama() + " [" + user.getRole() + "]");
-        setSize(1020, 660);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());

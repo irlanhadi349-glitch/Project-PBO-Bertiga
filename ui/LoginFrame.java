@@ -17,10 +17,10 @@ public class LoginFrame extends JFrame {
 
     public void initComponents() {
         setTitle("Login - Smart Warehouse");
-        setSize(420, 340);
+        setSize(840, 680);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
-        setResizable(false);
+        setResizable(true);
 
         JPanel root = Theme.panel(new BorderLayout());
         Theme.halaman(root);
