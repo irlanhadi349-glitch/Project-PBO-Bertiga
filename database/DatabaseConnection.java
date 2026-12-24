@@ -9,6 +9,7 @@ import java.sql.Statement;
 public class DatabaseConnection {
     private static final String HOST_URL = "jdbc:mysql://localhost:3306/?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String URL = "jdbc:mysql://localhost:3306/smart_warehouse_db?useSSL=false&allowPublicKeyRetrieval=true";
+    private static final String PING_URL = "jdbc:mysql://localhost:3306/smart_warehouse_db?useSSL=false&allowPublicKeyRetrieval=true&connectTimeout=2000&socketTimeout=2000";
     private static final String USER = "root";
     private static final String PASSWORD = "";
 
@@ -29,6 +30,14 @@ public class DatabaseConnection {
             connection = DriverManager.getConnection(URL, USER, PASSWORD);
         }
         return connection;
+    }
+
+    public static boolean cekKoneksi() {
+        try (Connection conn = DriverManager.getConnection(PING_URL, USER, PASSWORD)) {
+            return conn.isValid(2);
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     public synchronized void close() {
